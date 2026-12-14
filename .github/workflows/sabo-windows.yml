@@ -22,7 +22,7 @@ jobs:
     env:
       BASE: '2.3.7'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: subosito/flutter-action@v2
         with:
@@ -36,12 +36,15 @@ jobs:
           echo "tag=v${BASE}-sabo.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
       - name: Build
+        shell: bash
         run: |
+          set -o pipefail
+          flutter --version 2>&1 | tee build.log
           flutter config --enable-windows-desktop
-          flutter pub get
-          flutter build windows --release `
-            --dart-define=ZANGETSU_APP_TAG=${{ steps.ver.outputs.tag }} `
-            --dart-define=ZANGETSU_UPDATE_REPO=${{ github.repository }}
+          flutter pub get 2>&1 | tee -a build.log
+          flutter build windows --release \
+            --dart-define=ZANGETSU_APP_TAG=${{ steps.ver.outputs.tag }} \
+            --dart-define=ZANGETSU_UPDATE_REPO=${{ github.repository }} 2>&1 | tee -a build.log
 
       - name: Engines from official release
         shell: pwsh
@@ -54,9 +57,10 @@ jobs:
           $pick = ($assets | Where-Object { $_.name -match 'engine' } | Select-Object -First 1)
           if (-not $pick) { $pick = $assets | Select-Object -First 1 }
           if (-not $pick) { throw 'No official zip found' }
-          Write-Host "Using $($pick.name)"
+          Write-Host "Using $($pick.name)"; "Using $($pick.name)" | Out-File -Append build.log
           Invoke-WebRequest $pick.browser_download_url -OutFile official.zip
           Expand-Archive official.zip -DestinationPath official
+          Get-ChildItem official -Recurse -Depth 2 | Select-Object -ExpandProperty FullName | Out-File -Append build.log
           $out = 'build\windows\x64\runner\Release'
           $eng = Get-ChildItem official -Recurse -Directory -Filter 'extension-engine' | Select-Object -First 1
           if (-not $eng) { throw 'extension-engine not found in official zip' }
@@ -86,3 +90,11 @@ jobs:
           gh release create "${{ steps.ver.outputs.tag }}" Zangetsu-PC-*-portable.zip \
             --target "$GITHUB_SHA" --title "Zangetsu PC ${{ steps.ver.outputs.tag }}" \
             --notes "Sabo-Build ${{ steps.ver.outputs.tag }}"
+
+      - name: Report failure
+        if: failure()
+        shell: bash
+        run: |
+          [ -f build.log ] || exit 0
+          grep -iE "error|exception|failed|fatal|Using " build.log | tail -40 | while IFS= read -r l; do echo "::error::$l"; done
+          tail -15 build.log | while IFS= read -r l; do echo "::warning::$l"; done
