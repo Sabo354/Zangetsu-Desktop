@@ -21,7 +21,7 @@ jobs:
     runs-on: windows-latest
     env:
       BASE: '2.3.7'
-      CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+      CL: -D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
     steps:
       - uses: actions/checkout@v5
 
