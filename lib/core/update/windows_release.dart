@@ -19,7 +19,7 @@ library;
 /// that calls itself another version. Normal builds never pass it.
 const String kWindowsAppTag = String.fromEnvironment(
   'ZANGETSU_APP_TAG',
-  defaultValue: 'v2.3.7-beta3',
+  defaultValue: 'v2.3.7-sabo.0',
 );
 
 /// GitHub repository ("owner/name") whose releases carry Windows updates.
@@ -29,7 +29,7 @@ const String kWindowsAppTag = String.fromEnvironment(
 /// build time, so nothing on a user's PC can change where updates come from.
 const String kWindowsReleaseRepo = String.fromEnvironment(
   'ZANGETSU_UPDATE_REPO',
-  defaultValue: 'Spyou/Zangetsu-Desktop',
+  defaultValue: 'Sabo354/Zangetsu-Desktop',
 );
 
 /// GitHub API address listing that repository's releases (newest first).
