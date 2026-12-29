@@ -18,6 +18,7 @@ import 'aniyomi_call_gate.dart';
 import 'aniyomi_filters.dart';
 import 'aniyomi_source_info.dart';
 import 'aniyomi_mapping.dart';
+import 'aniyomi_seasons.dart';
 
 /// Shared channel — matches the name registered in [AniyomiBridge.attach].
 const ExtensionChannel _aniChannel = ExtensionChannel('zangetsu/aniyomi');
@@ -197,12 +198,12 @@ class AniyomiProvider implements BaseProvider {
 
     // Aniyomi separates getDetails (anime metadata) from getEpisodes (list).
     // Fetch both in parallel to keep latency tight.
-    final res = await Future.wait<String?>([
-      _safeInvoke('getDetails', {'sourceId': info.id, 'url': url}),
-      _safeInvoke('getEpisodes', {'sourceId': info.id, 'url': url}),
-    ]);
-    final episodes = _parseEpisodeList(res[1]);
-    final detailRaw = res[0];
+    final detailCall = _safeInvoke('getDetails', {
+      'sourceId': info.id,
+      'url': url,
+    });
+    final episodes = await _allEpisodes(url);
+    final detailRaw = await detailCall;
 
     if (detailRaw == null || detailRaw.isEmpty) {
       return fallback.copyWith(episodes: episodes);
@@ -228,11 +229,7 @@ class AniyomiProvider implements BaseProvider {
     String category = 'sub',
   }) async {
     if (!DesktopExtensionRuntime.isAvailable) return const [];
-    final raw = await _safeInvoke('getEpisodes', {
-      'sourceId': info.id,
-      'url': url,
-    });
-    return _parseEpisodeList(raw);
+    return _allEpisodes(url);
   }
 
   /// Returns the playable video sources for [episodeUrl].
@@ -311,6 +308,43 @@ class AniyomiProvider implements BaseProvider {
       'fetchSeasons': fetchSeasons,
     });
   }
+
+  /// The episodes of every season of [url].
+  ///
+  /// Extensions built on the season-aware API (AniWorld, for one) answer
+  /// `getEpisodes` with the FIRST season only and list the others separately,
+  /// so everything after season 1 was simply missing here. See
+  /// [AniyomiSeasons].
+  Future<List<Episode>> _allEpisodes(String url) => AniyomiSeasons.load(
+    cacheKey: '$sourceId|$url',
+    fetchEpisodes: (u) async {
+      final raw = await _safeInvoke('getEpisodes', {
+        'sourceId': info.id,
+        'url': u ?? url,
+      });
+      return raw == null ? null : _parseEpisodeList(raw);
+    },
+    fetchSeasons: () async {
+      final raw = await _safeInvoke('getAnimeSeasonUpdate', {
+        'sourceId': info.id,
+        'url': url,
+        'fetchDetails': false,
+        'fetchSeasons': true,
+      });
+      if (raw == null) return null;
+      try {
+        return [
+          for (final j in (jsonDecode(raw) as List).whereType<Map>())
+            (
+              url: (j['url'] as String?) ?? '',
+              title: (j['title'] as String?) ?? '',
+            ),
+        ];
+      } catch (_) {
+        return null;
+      }
+    },
+  );
 
   // ── private helpers ─────────────────────────────────────────────────────────
 

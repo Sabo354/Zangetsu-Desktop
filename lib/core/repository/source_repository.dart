@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import '../aniyomi/aniyomi_seasons.dart';
 import '../aniyomi/aniyomi_filters.dart';
 import '../aniyomi/aniyomi_provider.dart';
 import '../lnreader/lnreader_manager.dart';
@@ -1009,7 +1010,10 @@ class SourceRepository implements CatalogueRepository {
   /// Drop the native source HTTP cache (Mihon/Aniyomi) so a subsequent fetch is
   /// fresh — used by pull-to-refresh. No-op on platforms/sources without it.
   @override
-  Future<void> clearHttpCache() => clearMihonHttpCache();
+  Future<void> clearHttpCache() {
+    AniyomiSeasons.clearCache();
+    return clearMihonHttpCache();
+  }
 
   @override
   Future<List<Episode>> episodes(
