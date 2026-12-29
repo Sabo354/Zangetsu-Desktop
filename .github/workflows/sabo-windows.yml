@@ -1,6 +1,6 @@
 # Sabo's Windows build.
 # Every push builds a portable zip (artifact). Pushes to `sabo` also publish a
-# GitHub release v2.3.7-sabo.N, which the in-app updater picks up
+# GitHub release v2.3.9-sabo.N, which the in-app updater picks up
 # (see lib/core/update/windows_release.dart).
 #
 # The extension engine (Java runtime + miwayomi jar) and FFmpeg are not in
@@ -20,7 +20,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      BASE: '2.3.7'
+      BASE: '2.3.9'
       CL: -D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
     steps:
       - uses: actions/checkout@v5

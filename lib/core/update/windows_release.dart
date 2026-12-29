@@ -19,7 +19,7 @@ library;
 /// that calls itself another version. Normal builds never pass it.
 const String kWindowsAppTag = String.fromEnvironment(
   'ZANGETSU_APP_TAG',
-  defaultValue: 'v2.3.7-sabo.0',
+  defaultValue: 'v2.3.9-sabo.0',
 );
 
 /// GitHub repository ("owner/name") whose releases carry Windows updates.

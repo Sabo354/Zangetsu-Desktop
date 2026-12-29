@@ -258,6 +258,10 @@ enum PosterTitlePlacement { adaptive, inside, below }
 
 enum PosterTitleStyle { text, artwork }
 
+/// How badges and scrims on poster cards are drawn: tinted from each poster, or
+/// the neutral dark pills.
+enum PosterBadgeStyle { tinted, classic }
+
 /// How the built-in mobile player opens an episode:
 /// [PlayerPresentation.watchPage] is the portrait page (video on top, episode
 /// info below); [PlayerPresentation.fullscreen] is the fullscreen player, in
@@ -1003,6 +1007,17 @@ class PlaybackPrefs {
 
   static final ValueNotifier<int> posterRevision = ValueNotifier<int>(0);
 
+  /// Poster-tinted badges and scrims (default) or the classic dark pills.
+  PosterBadgeStyle get posterBadgeStyle =>
+      _box.get('posterBadgeStyle') == PosterBadgeStyle.classic.name
+      ? PosterBadgeStyle.classic
+      : PosterBadgeStyle.tinted;
+
+  Future<void> setPosterBadgeStyle(PosterBadgeStyle value) async {
+    await _box.put('posterBadgeStyle', value.name);
+    posterRevision.value++;
+  }
+
   Future<void> setPosterCardLayout(PosterCardLayout value) async {
     await _box.put('posterCardLayout', value.name);
     posterRevision.value++;
@@ -1129,6 +1144,12 @@ class PlaybackPrefs {
 
   Future<void> setMegaSkipSeconds(int value) =>
       _box.put('megaSkipSeconds', value.clamp(megaSkipMin, megaSkipMax));
+
+  /// Shows a short message when a server fails and the player switches.
+  bool get serverFailToast =>
+      _box.get('serverFailToast', defaultValue: false) as bool;
+  Future<void> setServerFailToast(bool value) =>
+      _box.put('serverFailToast', value);
 
   bool get autoPlayerFallback =>
       _box.get('autoPlayerFallback', defaultValue: false) as bool;
@@ -1324,6 +1345,11 @@ class PlaybackPrefs {
   Future<void> setSubtitleApiKey(String value) =>
       _box.put('subtitleApiKey', value);
 
+  /// The user's own SubDL API key (subdl.com → API). Empty by default: the app's
+  /// built-in key is used instead. A personal key gets its own daily search quota.
+  String get subDlApiKey => _box.get('subDlApiKey', defaultValue: '') as String;
+  Future<void> setSubDlApiKey(String value) => _box.put('subDlApiKey', value);
+
   /// Vertical subtitle position (0 = top, 100 = bottom), maps to mpv `sub-pos`.
   /// Default 95 keeps subtitles near the bottom edge.
   int get subtitlePosition =>
@@ -1376,4 +1402,39 @@ class PlaybackPrefs {
       _box.get('autoDownloadSubtitles', defaultValue: true) as bool;
   Future<void> setAutoDownloadSubtitles(bool value) =>
       _box.put('autoDownloadSubtitles', value);
+
+  // ── Early start and Up Next card ──────────────────────────────────────────
+
+  /// Get the next episode ready (a tiny request to the link Play will pick)
+  /// near the end of this one. Off by default.
+  bool get cacheNextEpisodeEarly => Hive.isBoxOpen(boxName)
+      ? _box.get('cacheNextEpisodeEarly', defaultValue: false) == true
+      : false;
+  Future<void> setCacheNextEpisodeEarly(bool value) =>
+      _box.put('cacheNextEpisodeEarly', value);
+
+  /// Show the Up Next card near the end of an episode (needs autoplay next).
+  bool get showNextEpisodePopup => Hive.isBoxOpen(boxName)
+      ? _box.get('showNextEpisodePopup', defaultValue: true) == true
+      : true;
+  Future<void> setShowNextEpisodePopup(bool value) =>
+      _box.put('showNextEpisodePopup', value);
+
+  static const int nextEpisodeCountdownMin = 3;
+  static const int nextEpisodeCountdownMax = 30;
+  static const int nextEpisodeCountdownDefault = 6;
+
+  /// Countdown on the Up Next card, in seconds (3-30, default 6).
+  int get nextEpisodeCountdownSeconds {
+    if (!Hive.isBoxOpen(boxName)) return nextEpisodeCountdownDefault;
+    final v = _box.get('nextEpisodeCountdownSeconds');
+    return v is num && v.isFinite
+        ? v.toInt().clamp(nextEpisodeCountdownMin, nextEpisodeCountdownMax)
+        : nextEpisodeCountdownDefault;
+  }
+
+  Future<void> setNextEpisodeCountdownSeconds(int value) => _box.put(
+    'nextEpisodeCountdownSeconds',
+    value.clamp(nextEpisodeCountdownMin, nextEpisodeCountdownMax),
+  );
 }

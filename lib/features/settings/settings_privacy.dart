@@ -214,8 +214,12 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 /// animation) — avoids the "used after dispose" crash a caller-owned controller
 /// disposed right after `await showDialog` would hit.
 class _ApiKeyDialog extends StatefulWidget {
-  const _ApiKeyDialog({required this.initial});
+  const _ApiKeyDialog({required this.initial, this.title, this.help});
   final String initial;
+
+  /// Defaults to the OpenSubtitles wording; SubDL passes its own.
+  final String? title;
+  final String? help;
 
   @override
   State<_ApiKeyDialog> createState() => _ApiKeyDialogState();
@@ -255,7 +259,7 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
     ),
     scrollable: true,
     title: Text(
-      context.l10n.opensubtitlesAPIKey,
+      widget.title ?? context.l10n.opensubtitlesAPIKey,
       style: AppText.headline.copyWith(fontSize: 23),
     ),
     content: Column(
@@ -282,7 +286,8 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
         ),
         const SizedBox(height: 12),
         Text(
-          context.l10n.createAFreeKeyAtOpensubtitlesComConsumers,
+          widget.help ??
+              context.l10n.createAFreeKeyAtOpensubtitlesComConsumers,
           style: AppText.caption.copyWith(
             color: AppColors.textSecondary,
             height: 1.45,

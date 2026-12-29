@@ -349,6 +349,30 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     );
   }
 
+  /// Up Next card countdown slider (3-30s), shown under its toggle. The shared
+  /// desktop slider row; it persists on release.
+  Widget _nextEpisodeCountdownRow() {
+    return DesktopSettingsSlider(
+      key: const ValueKey('next-episode-countdown-desktop'),
+      sliderKey: const ValueKey('next-episode-countdown-slider'),
+      icon: Icons.timer_outlined,
+      title: context.l10n.nextEpisodeCountdown,
+      value: _prefs.nextEpisodeCountdownSeconds.toDouble(),
+      min: PlaybackPrefs.nextEpisodeCountdownMin.toDouble(),
+      max: PlaybackPrefs.nextEpisodeCountdownMax.toDouble(),
+      divisions:
+          PlaybackPrefs.nextEpisodeCountdownMax -
+          PlaybackPrefs.nextEpisodeCountdownMin,
+      format: (v) => '${v.round()}',
+      unit: (v) => context.l10n.desktopSecondsUnit(v.round()),
+      defaultValue: PlaybackPrefs.nextEpisodeCountdownDefault.toDouble(),
+      onChangeEnd: (v) async {
+        await _prefs.setNextEpisodeCountdownSeconds(v.round());
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -540,6 +564,27 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 },
               ),
               _toggleRow(
+                icon: Icons.picture_in_picture_alt_rounded,
+                title: context.l10n.showNextEpisodePopup,
+                subtitle: context.l10n.showNextEpisodePopupDescription,
+                value: _prefs.showNextEpisodePopup,
+                onChanged: (v) async {
+                  await _prefs.setShowNextEpisodePopup(v);
+                  if (mounted) setState(() {});
+                },
+              ),
+              if (_prefs.showNextEpisodePopup) _nextEpisodeCountdownRow(),
+              _toggleRow(
+                icon: Icons.downloading_rounded,
+                title: context.l10n.cacheNextEpisodeEarly,
+                subtitle: context.l10n.cacheNextEpisodeEarlyDescription,
+                value: _prefs.cacheNextEpisodeEarly,
+                onChanged: (v) async {
+                  await _prefs.setCacheNextEpisodeEarly(v);
+                  if (mounted) setState(() {});
+                },
+              ),
+              _toggleRow(
                 icon: Icons.fast_forward_outlined,
                 title: context.l10n.autoSkipFillerEpisodes,
                 subtitle: context.l10n.autoSkipFillerSubtitle,
@@ -654,6 +699,16 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 onTap: _pickPlayerInfo,
               ),
               _toggleRow(
+                icon: Icons.notifications_active_outlined,
+                title: context.l10n.serverFailToast,
+                subtitle: context.l10n.serverFailToastDescription,
+                value: _prefs.serverFailToast,
+                onChanged: (value) async {
+                  await _prefs.setServerFailToast(value);
+                  if (mounted) setState(() {});
+                },
+              ),
+              _toggleRow(
                 icon: Icons.high_quality_outlined,
                 title: context.l10n.showQualityLabel,
                 subtitle: context.l10n.plainQualityTextEG1080pOnTheTopBarRight,
@@ -742,6 +797,14 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
                 onTap: _editSubtitleApiKey,
               ),
               SettingsTile(
+                icon: Icons.vpn_key_outlined,
+                title: 'SubDL API key',
+                subtitle: _prefs.subDlApiKey.trim().isEmpty
+                    ? 'Required for SubDL search in the player'
+                    : 'Key saved — SubDL search enabled',
+                onTap: _editSubDlApiKey,
+              ),
+              SettingsTile(
                 icon: Icons.language_outlined,
                 title: context.l10n.subtitleLanguage,
                 subtitle: () {
@@ -821,6 +884,23 @@ class _PlaybackSettingsScreenState extends State<PlaybackSettingsScreen> {
     );
     if (key == null) return; // dismissed
     await _prefs.setSubtitleApiKey(key.trim());
+    if (mounted) setState(() {});
+  }
+
+  /// Optional own SubDL key (subdl.com → API). Empty = the app's built-in key.
+  Future<void> _editSubDlApiKey() async {
+    final key = await showDialog<String>(
+      context: context,
+      builder: (_) => _ApiKeyDialog(
+        initial: _prefs.subDlApiKey,
+        title: 'SubDL API key',
+        help:
+            'A free key from subdl.com (API). Needed to search SubDL in the '
+            'player.',
+      ),
+    );
+    if (key == null) return; // dismissed
+    await _prefs.setSubDlApiKey(key.trim());
     if (mounted) setState(() {});
   }
 }

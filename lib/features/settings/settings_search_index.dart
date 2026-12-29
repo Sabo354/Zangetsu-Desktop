@@ -29,6 +29,7 @@ import '../../l10n/app_localizations.dart';
 /// Category rows that own a sub-page with searchable settings inside.
 abstract final class LeafParent {
   static const playback = 'playback';
+  static const torboxInstant = 'torboxInstant';
   static const reader = 'reader';
   static const appearance = 'appearance';
   static const privacy = 'privacy';
@@ -150,6 +151,13 @@ class SettingsLeaf {
 
 /// Every setting reachable one level below the category rows.
 final settingsLeaves = <SettingsLeaf>[
+  SettingsLeaf(LeafParent.torboxInstant, (l) => l.torboxSignIn),
+  SettingsLeaf(LeafParent.torboxInstant, (l) => l.torboxEnterKey),
+  SettingsLeaf(LeafParent.torboxInstant, (l) => l.torboxTestConnection),
+  SettingsLeaf(LeafParent.torboxInstant, (l) => l.torboxEnable),
+  SettingsLeaf(LeafParent.torboxInstant, (l) => l.torboxExcludeP2p),
+  SettingsLeaf(LeafParent.torboxInstant, (l) => l.torboxPrepareLinks),
+
   // Playback → PlaybackSettingsScreen
   SettingsLeaf(
     LeafParent.playback,
@@ -237,6 +245,21 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.showNextEpisodePopup,
+    keywords: 'up next card popup countdown',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
+    (l) => l.nextEpisodeCountdown,
+    keywords: 'up next timer seconds delay countdown',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
+    (l) => l.cacheNextEpisodeEarly,
+    keywords: 'cache next episode early start buffer',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.autoSkipFillerEpisodes,
     keywords: 'filler tenrai',
     windowsKeywords: 'jikan',
@@ -288,6 +311,11 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.playback,
+    (l) => l.serverFailToast,
+    keywords: 'switch source server error message toast',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
     (l) => l.playerInfoOverlay,
     keywords: 'stats debug hud',
   ),
@@ -332,6 +360,11 @@ final settingsLeaves = <SettingsLeaf>[
     LeafParent.playback,
     (l) => l.opensubtitlesAPIKey,
     keywords: 'subs download account opensubtitles',
+  ),
+  SettingsLeaf(
+    LeafParent.playback,
+    (l) => 'SubDL API key',
+    keywords: 'subs search subdl key',
   ),
   SettingsLeaf(
     LeafParent.playback,

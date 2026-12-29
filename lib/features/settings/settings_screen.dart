@@ -1,3 +1,4 @@
+import '../../core/debrid/torbox_instant_service.dart';
 import '../../core/ui/nav_prefs.dart';
 import '../../core/ui/desktop_hover.dart';
 import '../../core/ui/desktop_settings_row_target.dart';
@@ -28,8 +29,11 @@ import 'library_cloud_sync.dart';
 import '../auth/reconnect.dart';
 import '../backup/backup_screen.dart';
 // About → Check for updates uses the in-app Windows updater.
-import '../../core/update/windows_release.dart' show friendlyReleaseName, kWindowsAppTag;
+import '../../core/update/windows_release.dart'
+    show friendlyReleaseName, kWindowsAppTag;
 import '../update/update_dialog.dart' show maybeShowUpdateDialog;
+// About → the extension engines / FFmpeg status row with Download.
+import '../update/engines_download_widgets.dart' show EnginesSettingsTile;
 import 'discord_settings_screen.dart';
 import 'tracker_settings_screen.dart';
 import '../../core/metadata/streaming_providers.dart';
@@ -91,9 +95,12 @@ import '../../core/ui/team_section.dart';
 import 'contributors_screen.dart';
 import 'donate_screen.dart';
 import '../auth/auth_cubit.dart';
+import '../comments/comments_cubit.dart';
+import '../comments/moderation.dart';
 import '../watch_together/ui/watch_party_lobby_screen.dart';
 import '../watch_together/watch_together_controller.dart';
 import '../profiles/viewer_profiles_screen.dart';
+import '../stats/stats_screen.dart';
 import '../profiles/profile_unlock.dart';
 import '../../core/profiles/profile_lock_store.dart';
 import '../../core/update/extension_auto_updater.dart';
@@ -107,6 +114,8 @@ import 'desktop_settings_slider.dart'; // shared Windows slider row (Playback)
 import 'player_controls_screen.dart';
 import 'settings_search_index.dart';
 import 'cubit/settings_cubit.dart';
+
+import 'torbox_settings_screen.dart';
 
 part 'settings_playback.dart';
 part 'settings_storage.dart';
@@ -192,15 +201,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Follows the comments account so the Moderation row shows for staff.
+  StreamSubscription<CommentsAccountState>? _accountSub;
+
+  /// Whether the signed-in main profile is a moderator or admin.
+  bool get _isModerationStaff =>
+      sl.isRegistered<CommentsAccountCubit>() &&
+      sl<AuthCubit>().state.isLoggedIn &&
+      sl<ViewerProfileStore>().activeProfile.isDefault &&
+      sl<CommentsAccountCubit>().state.me?.isStaff == true;
+
   @override
   void initState() {
     super.initState();
     MetadataProviderPrefs.revision.addListener(_onProviderChanged);
+    if (sl.isRegistered<CommentsAccountCubit>()) {
+      // The Moderation row depends on the account's role, so redraw when it
+      // arrives.
+      _accountSub = sl<CommentsAccountCubit>().stream.listen((_) {
+        if (mounted) setState(() {});
+      });
+      if (sl<AuthCubit>().state.isLoggedIn) {
+        sl<CommentsAccountCubit>().refresh();
+      }
+    }
   }
 
   @override
   void dispose() {
     MetadataProviderPrefs.revision.removeListener(_onProviderChanged);
+    _accountSub?.cancel();
     _searchCtrl.dispose();
     _desktopSearchFocus.dispose();
     _settingsCubit.close();
@@ -747,6 +777,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
     _SettingsEntry(
       section: SettingsSection.account,
+      icon: Icons.bolt_rounded,
+      title: 'Stats',
+      subtitle: 'What you watched and read',
+      keywords: 'stats statistics watched read hours streak genres',
+      onTap: () => _push(const StatsScreen()),
+    ),
+    _SettingsEntry(
+      section: SettingsSection.account,
       icon: Icons.gamepad_outlined,
       title: l10n.discord,
       subtitle: l10n.discordSubtitle,
@@ -934,6 +972,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
       subtitle: '${l10n.streamingRegionSubtitle} · ${StreamingPrefs.region}',
       keywords: 'streaming region country provider watch service catalogue',
       onTap: _pickStreamingRegion,
+    ),
+    // TorBox Instant: debrid links for Stremio torrent streams.
+    _SettingsEntry(
+      id: LeafParent.torboxInstant,
+      section: SettingsSection.sources,
+      icon: Icons.bolt_rounded,
+      title: l10n.torboxInstant,
+      subtitle: switch (sl.isRegistered<TorboxInstantService>()
+          ? sl<TorboxInstantService>()
+          : null) {
+        TorboxInstantService(isReady: true) => l10n.torboxConnectedInstant,
+        TorboxInstantService(isConnected: true) => l10n.connected,
+        _ => l10n.notConnected,
+      },
+      keywords: 'torbox debrid instant cached p2p api key stremio',
+      onTap: () async {
+        await _push(const TorboxSettingsScreen());
+        if (mounted) setState(() {});
+      },
     ),
     _SettingsEntry(
       section: SettingsSection.sources,
@@ -1208,6 +1265,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // makes ListIdleRunner.sweep do nothing.
     ..._listIdleEntries(l10n),
     // Advanced
+    if (_isModerationStaff)
+      _SettingsEntry(
+        section: SettingsSection.advanced,
+        icon: Icons.gavel_rounded,
+        title: 'Moderation',
+        subtitle: 'Reports, hidden comments and bans',
+        keywords: 'moderation moderator reports hidden comments bans staff',
+        onTap: () => _push(const ModerationScreen()),
+      ),
     // set-7: the desktop-only window, tray, start page, alerts and
     // profile-lock settings.
     _SettingsEntry(
@@ -1595,14 +1661,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // A live row (Providers) redraws only itself on changes.
               else
                 item.buildRow(
-                (subtitle) => DesktopSettingsAction(
-                  title: item.title,
-                  subtitle: subtitle,
-                  icon: item.icon,
-                  trailing: item.trailing,
-                  onTap: item.onTap,
+                  (subtitle) => DesktopSettingsAction(
+                    title: item.title,
+                    subtitle: subtitle,
+                    icon: item.icon,
+                    trailing: item.trailing,
+                    onTap: item.onTap,
+                  ),
                 ),
-              ),
           ]),
         ],
       ],
